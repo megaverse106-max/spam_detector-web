@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spam Email Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+    <!-- ===== Header ===== -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                    <span>SpamGuard AI</span>
+                </div>
+                <p class="header-tagline">ML-Powered Email Classification</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== Main ===== -->
+    <main class="main">
+        <div class="container">
+
+            <!-- ===== Hero ===== -->
+            <section class="hero">
+                <h1 class="hero-title">Detect Spam <span class="gradient-text">Instantly</span></h1>
+                <p class="hero-subtitle">
+                    Paste any email or message below and our NLP-powered classifier will
+                    tell you if it's spam — with a confidence score.
+                </p>
+            </section>
+
+            <!-- ===== Prediction Card ===== -->
+            <div class="card prediction-card">
+                <div class="card-header">
+                    <h2>Check Your Message</h2>
+                    <p>Enter any email or SMS message to analyze</p>
+                </div>
+
+                <div class="textarea-wrapper">
+                    <textarea
+                        id="messageInput"
+                        class="message-input"
+                        placeholder="Paste your email or message here...&#10;&#10;Example: 'Congratulations! You have won a $1000 prize. Click here to claim!'"
+                        rows="7"
+                        maxlength="5000"
+                    ></textarea>
+                    <div class="char-count">
+                        <span id="charCount">0</span> / 5000
+                    </div>
+                </div>
+
+                <!-- Quick Sample Buttons -->
+                <div class="samples">
+                    <span class="samples-label">Try a sample:</span>
+                    <button class="sample-btn spam-sample" onclick="loadSample('spam1')">Spam Example</button>
+                    <button class="sample-btn ham-sample" onclick="loadSample('ham1')">Legit Example</button>
+                    <button class="sample-btn spam-sample" onclick="loadSample('spam2')">Phishing Example</button>
+                    <button class="sample-btn ham-sample" onclick="loadSample('ham2')">Work Email</button>
+                </div>
+
+                <div class="action-row">
+                    <button id="checkBtn" class="btn btn-primary" onclick="checkSpam()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        </svg>
+                        Check for Spam
+                    </button>
+                    <button class="btn btn-ghost" onclick="clearInput()">Clear</button>
+                </div>
+            </div>
+
+            <!-- ===== Result Card ===== -->
+            <div id="resultCard" class="card result-card hidden">
+                <div id="resultContent"></div>
+            </div>
+
+            <!-- ===== Loading Indicator ===== -->
+            <div id="loadingCard" class="card loading-card hidden">
+                <div class="spinner"></div>
+                <p>Analyzing message…</p>
+            </div>
+
+            <!-- ===== Model Stats ===== -->
+            {% if model_info %}
+            <section class="stats-section">
+                <h2 class="section-title">Model Performance</h2>
+                <p class="section-subtitle">
+                    Using <strong>{{ model_info.name }}</strong> trained on
+                    {{ "{:,}".format(model_info.dataset_size) }} messages
+                </p>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value">{{ model_info.accuracy }}%</div>
+                        <div class="stat-label">Accuracy</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" style="width: {{ model_info.accuracy }}%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">{{ model_info.precision }}%</div>
+                        <div class="stat-label">Precision</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" style="width: {{ model_info.precision }}%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">{{ model_info.recall }}%</div>
+                        <div class="stat-label">Recall</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" style="width: {{ model_info.recall }}%"></div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">{{ model_info.f1 }}%</div>
+                        <div class="stat-label">F1-Score</div>
+                        <div class="stat-bar">
+                            <div class="stat-fill" style="width: {{ model_info.f1 }}%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-outline" onclick="loadFullMetrics()">
+                    View Detailed Comparison
+                </button>
+            </section>
+            {% endif %}
+
+            <!-- ===== Model Comparison (toggled) ===== -->
+            <div id="metricsPanel" class="card metrics-panel hidden">
+                <div id="metricsContent"></div>
+            </div>
+
+            <!-- ===== How It Works ===== -->
+            <section class="how-it-works">
+                <h2 class="section-title">How It Works</h2>
+                <div class="steps-grid">
+                    <div class="step">
+                        <div class="step-icon step-icon-1">1</div>
+                        <h3>Text Preprocessing</h3>
+                        <p>Lowercase conversion, punctuation removal, stopword filtering, and Porter stemming</p>
+                    </div>
+                    <div class="step">
+                        <div class="step-icon step-icon-2">2</div>
+                        <h3>TF-IDF Vectorization</h3>
+                        <p>Converts text to numerical features using Term Frequency-Inverse Document Frequency</p>
+                    </div>
+                    <div class="step">
+                        <div class="step-icon step-icon-3">3</div>
+                        <h3>ML Classification</h3>
+                        <p>Naive Bayes and Logistic Regression models compete; the best is selected automatically</p>
+                    </div>
+                    <div class="step">
+                        <div class="step-icon step-icon-4">4</div>
+                        <h3>Confidence Score</h3>
+                        <p>Returns prediction with probability scores so you understand the model's certainty</p>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+        <div class="container">
+            <p>SpamGuard AI &mdash; Built with Python, Flask &amp; scikit-learn</p>
+            <p class="footer-sub">Naive Bayes &bull; Logistic Regression &bull; TF-IDF &bull; NLTK</p>
+        </div>
+    </footer>
+
+    <!-- ===== Scripts ===== -->
+    <script>
+        // ===== Sample Messages =====
+        const SAMPLES = {
+            spam1: "WINNER!! As a valued network customer you have been selected to receive a £900 prize reward! To claim call 09061701461. Claim code KL341. Valid 12 hours only.",
+            spam2: "URGENT: Your PayPal account has been limited. Click here to verify your identity and restore access immediately: http://paypa1-secure.xyz/verify",
+            ham1: "Hey, are you coming to the team lunch tomorrow? We're planning to go to that Italian place at 12:30. Let me know so I can make a reservation.",
+            ham2: "Hi Sarah, I've attached the Q3 report you requested. Please review and let me know if you need any changes before the board meeting on Friday.",
+        };
+
+        function loadSample(key) {
+            const text = SAMPLES[key];
+            if (text) {
+                document.getElementById("messageInput").value = text;
+                updateCharCount();
+                // Auto-check
+                checkSpam();
+            }
+        }
+
+        // ===== Character Counter =====
+        document.getElementById("messageInput").addEventListener("input", updateCharCount);
+
+        function updateCharCount() {
+            const len = document.getElementById("messageInput").value.length;
+            const el = document.getElementById("charCount");
+            el.textContent = len;
+            el.style.color = len > 4500 ? "#ef4444" : len > 4000 ? "#f59e0b" : "#94a3b8";
+        }
+
+        // ===== Clear =====
+        function clearInput() {
+            document.getElementById("messageInput").value = "";
+            updateCharCount();
+            hideResult();
+        }
+
+        function hideResult() {
+            document.getElementById("resultCard").classList.add("hidden");
+        }
+
+        // ===== Main Prediction =====
+        async function checkSpam() {
+            const text = document.getElementById("messageInput").value.trim();
+            if (!text) {
+                showError("Please enter a message to analyze.");
+                return;
+            }
+            if (text.length < 3) {
+                showError("Message is too short. Please enter at least 3 characters.");
+                return;
+            }
+
+            // Show loading
+            document.getElementById("loadingCard").classList.remove("hidden");
+            document.getElementById("resultCard").classList.add("hidden");
+            document.getElementById("checkBtn").disabled = true;
+
+            try {
+                const response = await fetch("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    showError(data.error || "Server error. Please try again.");
+                    return;
+                }
+
+                showResult(data.result);
+            } catch (err) {
+                showError("Network error. Please check your connection and try again.");
+            } finally {
+                document.getElementById("loadingCard").classList.add("hidden");
+                document.getElementById("checkBtn").disabled = false;
+            }
+        }
+
+        // ===== Render Result =====
+        function showResult(result) {
+            const isSpam = result.is_spam;
+            const confidence = isSpam ? result.spam_confidence : result.ham_confidence;
+            const riskColor = {
+                "High": "#ef4444",
+                "Medium": "#f59e0b",
+                "Low": "#84cc16",
+                "None": "#22c55e",
+            }[result.risk_level] || "#64748b";
+
+            // Gauge arc
+            const angle = (confidence / 100) * 180;
+
+            const html = `
+                <div class="result-header ${isSpam ? 'result-spam' : 'result-ham'}">
+                    <div class="result-icon">
+                        ${isSpam
+                            ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/>
+                                <line x1="9" y1="9" x2="15" y2="15"/>
+                               </svg>`
+                            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                                <polyline points="22,4 12,14.01 9,11.01"/>
+                               </svg>`
+                        }
+                    </div>
+                    <div class="result-label-text">
+                        <span class="verdict">${result.label}</span>
+                        ${isSpam ? `<span class="risk-badge" style="background:${riskColor}20;color:${riskColor}">${result.risk_level} Risk</span>` : ''}
+                    </div>
+                </div>
+
+                <div class="result-body">
+                    <!-- Confidence gauge -->
+                    <div class="gauge-container">
+                        <div class="gauge">
+                            <svg viewBox="0 0 200 110" class="gauge-svg">
+                                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1e293b" stroke-width="16" stroke-linecap="round"/>
+                                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none"
+                                    stroke="${isSpam ? '#ef4444' : '#22c55e'}"
+                                    stroke-width="16" stroke-linecap="round"
+                                    stroke-dasharray="251.2"
+                                    stroke-dashoffset="${251.2 - (confidence / 100) * 251.2}"
+                                    class="gauge-arc"/>
+                            </svg>
+                            <div class="gauge-value">${confidence}%</div>
+                            <div class="gauge-label">confidence</div>
+                        </div>
+                    </div>
+
+                    <!-- Confidence bars -->
+                    <div class="confidence-bars">
+                        <div class="conf-row">
+                            <span class="conf-label spam-label">Spam</span>
+                            <div class="conf-bar-bg">
+                                <div class="conf-bar-fill spam-fill" style="width:${result.spam_confidence}%"></div>
+                            </div>
+                            <span class="conf-pct">${result.spam_confidence}%</span>
+                        </div>
+                        <div class="conf-row">
+                            <span class="conf-label ham-label">Legit</span>
+                            <div class="conf-bar-bg">
+                                <div class="conf-bar-fill ham-fill" style="width:${result.ham_confidence}%"></div>
+                            </div>
+                            <span class="conf-pct">${result.ham_confidence}%</span>
+                        </div>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="result-stats">
+                        <div class="result-stat">
+                            <span class="rs-val">${result.word_count}</span>
+                            <span class="rs-lbl">Words</span>
+                        </div>
+                        <div class="result-stat">
+                            <span class="rs-val">${result.risk_level}</span>
+                            <span class="rs-lbl">Risk Level</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const card = document.getElementById("resultCard");
+            document.getElementById("resultContent").innerHTML = html;
+            card.classList.remove("hidden", "result-card-spam", "result-card-ham");
+            card.classList.add(isSpam ? "result-card-spam" : "result-card-ham");
+
+            // Animate gauge
+            setTimeout(() => {
+                card.querySelector(".gauge-arc")?.classList.add("gauge-animated");
+            }, 50);
+
+            // Scroll to result
+            card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        function showError(message) {
+            const card = document.getElementById("resultCard");
+            document.getElementById("resultContent").innerHTML = `
+                <div class="error-result">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <p>${message}</p>
+                </div>`;
+            card.classList.remove("hidden", "result-card-spam", "result-card-ham");
+            card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        // ===== Detailed Metrics =====
+        async function loadFullMetrics() {
+            const panel = document.getElementById("metricsPanel");
+            if (!panel.classList.contains("hidden")) {
+                panel.classList.add("hidden");
+                return;
+            }
+
+            try {
+                const resp = await fetch("/metrics");
+                const data = await resp.json();
+                if (!data.success) return;
+
+                const m = data.metrics;
+                let html = `<h2 class="metrics-title">Model Comparison</h2>`;
+
+                for (const [name, stats] of Object.entries(m.models || {})) {
+                    const isBest = name === m.best_model;
+                    const cm = stats.confusion_matrix || [[0,0],[0,0]];
+                    html += `
+                        <div class="model-block ${isBest ? 'best-model' : ''}">
+                            <div class="model-name">
+                                ${name}
+                                ${isBest ? '<span class="best-badge">Best Model</span>' : ''}
+                            </div>
+                            <div class="metrics-row">
+                                <div class="metric-pill"><span>${stats.accuracy}%</span><small>Accuracy</small></div>
+                                <div class="metric-pill"><span>${stats.precision}%</span><small>Precision</small></div>
+                                <div class="metric-pill"><span>${stats.recall}%</span><small>Recall</small></div>
+                                <div class="metric-pill"><span>${stats.f1}%</span><small>F1-Score</small></div>
+                            </div>
+                            <div class="cm-title">Confusion Matrix</div>
+                            <div class="cm-grid">
+                                <div></div><div class="cm-header">Pred. Ham</div><div class="cm-header">Pred. Spam</div>
+                                <div class="cm-row-header">Actual Ham</div>
+                                <div class="cm-cell cm-tn">${cm[0][0]}<small>TN</small></div>
+                                <div class="cm-cell cm-fp">${cm[0][1]}<small>FP</small></div>
+                                <div class="cm-row-header">Actual Spam</div>
+                                <div class="cm-cell cm-fn">${cm[1][0]}<small>FN</small></div>
+                                <div class="cm-cell cm-tp">${cm[1][1]}<small>TP</small></div>
+                            </div>
+                        </div>`;
+                }
+
+                html += `
+                    <div class="dataset-info">
+                        <strong>Dataset:</strong> ${(m.dataset_size || 0).toLocaleString()} messages
+                        &bull; ${(m.spam_count || 0).toLocaleString()} spam
+                        &bull; ${(m.ham_count || 0).toLocaleString()} ham
+                        &bull; ${(m.train_size || 0).toLocaleString()} training
+                        &bull; ${(m.test_size || 0).toLocaleString()} testing
+                    </div>`;
+
+                document.getElementById("metricsContent").innerHTML = html;
+                panel.classList.remove("hidden");
+                panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // ===== Enter key support =====
+        document.getElementById("messageInput").addEventListener("keydown", (e) => {
+            if (e.ctrlKey && e.key === "Enter") checkSpam();
+        });
+    </script>
+</body>
+</html>
